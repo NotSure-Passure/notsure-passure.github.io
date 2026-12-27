@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Révisions POEI — Poids lourd</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --accent: #f59e0b; --ok: #22c55e; --bad: #ef4444; --text: #e2e8f0; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: var(--card); padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; border-bottom: 3px solid var(--accent); }
+  header h1 { font-size: 1.15rem; }
+  header .sub { color: var(--muted); font-size: .85rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .8rem; margin-top: 1rem; }
+  .card { background: var(--card); border-radius: 12px; padding: 1rem; cursor: pointer; border: 2px solid transparent; transition: .15s; }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card.done { border-color: var(--ok); }
+  .card h3 { font-size: 1rem; margin-bottom: .3rem; }
+  .card .meta { color: var(--muted); font-size: .8rem; display: flex; justify-content: space-between; margin-top: .5rem; }
+  .btn { background: var(--accent); color: #1c1917; border: none; padding: .55rem 1.1rem; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: .95rem; }
+  .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--muted); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .qcm { background: var(--card); border-radius: 12px; padding: 1.2rem; margin-top: 1rem; }
+  .qcm .num { color: var(--accent); font-weight: 700; font-size: .85rem; }
+  .qcm h2 { font-size: 1.05rem; margin: .3rem 0 1rem; }
+  .opt { display: block; width: 100%; text-align: left; background: #273449; color: var(--text); border: 2px solid transparent; border-radius: 10px; padding: .8rem; margin-bottom: .6rem; cursor: pointer; font-size: .95rem; }
+  .opt:hover { border-color: var(--accent); }
+  .opt.correct { border-color: var(--ok); background: #14532d; }
+  .opt.wrong { border-color: var(--bad); background: #7f1d1d; }
+  .opt:disabled { cursor: default; }
+  .explain { margin: .8rem 0; padding: .8rem; border-left: 4px solid var(--accent); background: #273449; border-radius: 6px; font-size: .9rem; }
+  .result { text-align: center; padding: 1.5rem; }
+  .result .score { font-size: 2.2rem; font-weight: 800; color: var(--accent); }
+  .recit { background: var(--card); border-radius: 12px; padding: 1.2rem; margin-top: 1rem; line-height: 1.55; font-size: .95rem; }
+  .recit h3 { color: var(--accent); margin: 1rem 0 .4rem; font-size: .95rem; letter-spacing: .5px; }
+  .recit h3:first-child { margin-top: 0; }
+  .recit ul { padding-left: 1.2rem; }
+  .recit li { margin-bottom: .35rem; }
+  .back { margin-bottom: 1rem; display: inline-block; color: var(--muted); cursor: pointer; text-decoration: underline; }
+  .hidden { display: none; }
+  .pill { background: var(--card); border-radius: 999px; padding: .25rem .7rem; font-size: .8rem; color: var(--muted); }
+  .intro { color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+  .mode-btns { display: flex; gap: .5rem; margin-top: 1rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🚛 Révisions POEI — Permis poids lourd</h1>
+    <div class="sub">QCM à pièges + textes de récitation orale</div>
+  </div>
+  <span class="pill" id="globalScore">Scores enregistrés sur cet appareil</span>
+</header>
+<main>
+
+  <!-- ACCUEIL -->
+  <section id="home">
+    <p class="intro">Choisis une fiche : QCM à pièges sur la gauche du score, ou la version à réciter. Ton score reste enregistré sur ton téléphone/PC.</p>
+    <div class="card" style="border-color:var(--accent);margin-top:1rem;cursor:pointer" onclick="startExam()">
+    <h3>📝 Examen blanc — Interrogation écrite</h3>
+    <div class="meta"><span>10 questions au hasard · 6 minutes · réponses officielles</span><span id="examBest"></span></div>
+  </div>
+  <div class="grid" id="ficheGrid"></div>
+  </section>
+
+  <!-- QCM -->
+  <section id="qcmView" class="hidden">
+    <span class="back" onclick="goHome()">← Retour aux fiches</span>
+    <div class="qcm">
+      <div class="num" id="qNum"></div>
+      <h2 id="qText"></h2>
+      <div id="qOpts"></div>
+      <div class="explain hidden" id="qExplain"></div>
+      <div class="mode-btns">
+        <button class="btn" id="nextBtn" onclick="nextQ()" disabled>Suivant →</button>
+        <button class="btn secondary" onclick="restartQcm()">Recommencer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECITATION -->
+  <section id="recitView" class="hidden">
+    <span class="back" onclick="goHome()">← Retour aux fiches</span>
+    <div class="recit" id="recitContent"></div>
+    <div class="mode-btns">
+      <button class="btn" onclick="goHome()">J'ai récité 👌</button>
+    </div>
+  </section>
+
+  <!-- EXAMEN BLANC -->
+  <section id="examView" class="hidden">
+    <span class="back" onclick="endExam()">← Quitter l'examen</span>
+    <div class="qcm">
+      <div class="num" id="exTimer">⏱ 06:00</div>
+      <div class="num" id="exNum"></div>
+      <div id="exQ" style="margin:.4rem 0 1rem;line-height:1.5;font-size:1.05rem"></div>
+      <div class="explain hidden" id="exA"></div>
+      <div class="mode-btns">
+        <button class="btn secondary" id="exShow" onclick="showExamA()">Voir la réponse</button>
+        <button class="btn hidden" id="exOk" onclick="gradeExam(true)">✅ Juste</button>
+        <button class="btn secondary hidden" id="exKo" onclick="gradeExam(false)">❌ Faux</button>
+        <button class="btn hidden" id="exNext" onclick="nextExam()">Suivant →</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script>
+const EXAMBANK = [{"f":1,"n":1,"q":"Dans le transport, les accidents avec blessures du chauffeur sont plus nombreux en circulation que hors circulation. ?","a":"Faux"},{"f":1,"n":2,"q":"Catégorie du permis pour conduire un véhicule de transport en commun de 45 places circulant à vide ?","a":"D"},{"f":1,"n":3,"q":"Pendant une pause, autorisé à ranger le chargement du véhicule ?","a":"Non"},{"f":1,"n":4,"q":"Signal interdisant l'accès aux véhicules de plus de 3,50 m de hauteur, chargement compris ?","a":"Oui"},{"f":1,"n":5,"q":"Transports exécutés à titre onéreux pour le compte d'un client ?","a":"Publics / compte d'autrui"},{"f":1,"n":6,"q":"Dépassement arrière max d'un chargement avec signalisation réglementaire ?","a":"3 m"},{"f":1,"n":7,"q":"Tracteur solo 19 t PTAC / 38 t PTRA, vitesse sur route à sens unique prioritaire ?","a":"80 km/h"},{"f":1,"n":8,"q":"Graissage moteur par pression existe ?","a":"Vrai"},{"f":1,"n":9,"q":"Rémunération mensuelle calculée selon la charge transportée ?","a":"Faux"},{"f":1,"n":10,"q":"Panne chronotachygraphe : délai max de remise en état ?","a":"1 semaine / 7 jours"},{"f":2,"n":1,"q":"Montée/descente du camion : nombre de points d'appui ?","a":"Trois (points d'appui)"},{"f":2,"n":2,"q":"Signal poids maximal autorisé que peut supporter l'essieu (2,5 t) ?","a":"Non"},{"f":2,"n":3,"q":"Même journée : numérique puis disque ?","a":"Oui"},{"f":2,"n":4,"q":"Huile multigrade SAE 20W40 utilisable uniquement en hiver ?","a":"Non"},{"f":2,"n":5,"q":"Refus sans interdiction de circuler : délai contre-visite ?","a":"1 mois"},{"f":2,"n":6,"q":"Camion 2,50 m de large sans caisse réfrigérée : chargement 2,60 m ?","a":"Non"},{"f":2,"n":7,"q":"Véhicule isolé 26 t PTAC : disques de limitation à l'arrière ?","a":"80-90"},{"f":2,"n":8,"q":"Taux de surcharge au-delà duquel immobilisation ?","a":"5 %"},{"f":2,"n":9,"q":"Rémunération selon la distance parcourue ?","a":"Faux"},{"f":2,"n":10,"q":"Commande indépendante de frein de secours dans les véhicules lourds neufs ?","a":"Non"},{"f":3,"n":1,"q":"Plaque orange, nombre 33 en haut ?","a":"Vrai"},{"f":3,"n":2,"q":"Récidive grand excès de vitesse : permis blanc si infraction avec voiture personnelle ?","a":"Faux"},{"f":3,"n":3,"q":"Impression ticket chronotachygraphe numérique, carte conducteur retirée : inscrire son nom ?","a":"Non"},{"f":3,"n":4,"q":"Conduite sans arrêt depuis 8 h 40, il est 12 h 40 : en infraction ?","a":"Non"},{"f":3,"n":5,"q":"Contrôle technique : véhicule refusé sans interdiction de circuler, lettre sur CI ?","a":"S"},{"f":3,"n":6,"q":"Chargement peut dépasser 4 m de haut ?","a":"Oui"},{"f":3,"n":7,"q":"Tonnage au-delà duquel interdictions de circuler fin de semaine ?","a":"7,5 t"},{"f":3,"n":8,"q":"Poids à vide 5 t, PTAC 12 t : signal 70 concerné ?","a":"Oui"},{"f":3,"n":9,"q":"Contrôle/remplissage circuit de refroidissement : moteur chaud ou froid ?","a":"Moteur à froid"},{"f":3,"n":10,"q":"Limiteur de vitesse d'un camion neuf réglé en règle générale à ?","a":"90 km/h"},{"f":4,"n":1,"q":"Plus d'accidents graves les samedis et veilles de jours fériés que les jours de semaine ?","a":"Faux"},{"f":4,"n":2,"q":"Premier permis groupe lourd (hors diplômes pro) : FIMO obligatoire pour transport de biens à but privé ?","a":"Non"},{"f":4,"n":3,"q":"Après 4 h 30 de conduite continue : durée min de la pause ?","a":"45 min"},{"f":4,"n":4,"q":"Permis C tout juste obtenu : conduire un véhicule à chrono numérique avant de recevoir la carte conducteur ?","a":"Non"},{"f":4,"n":5,"q":"Transport sous convention TIR : portes du véhicule scellées ?","a":"Oui"},{"f":4,"n":6,"q":"Béton liquide, camion isolé 4 essieux, pesée 32,8 t : droit de prendre la route ?","a":"Non"},{"f":4,"n":7,"q":"Camion > 7,5 t PTAC : quand débute l'interdiction fin de semaine ?","a":"Samedi à 22 h"},{"f":4,"n":8,"q":"Sur cette chaussée, hauteur des arbres susceptible d'être < 4,30 m ?","a":"Vrai"},{"f":4,"n":9,"q":"Véhicules lourds : deux batteries 12 V montées en ... ?","a":"Série"},{"f":4,"n":10,"q":"Pneus de types différents sur un même essieu (hors roue de secours), véhicule récent ?","a":"Non"},{"f":5,"n":1,"q":"Plaque orange sans inscription à l'arrière = transport matières dangereuses circulant à vide ?","a":"Faux"},{"f":5,"n":2,"q":"Limitation de vitesse peut concerner véhicules autres que trains routiers/trains doubles/articulés ?","a":"Oui"},{"f":5,"n":3,"q":"Même journée : disque après numérique ?","a":"Oui"},{"f":5,"n":4,"q":"Châssis = longerons et ... ?","a":"Traverses"},{"f":5,"n":5,"q":"Document lié à l'entreprise dans véhicule > 3,5 t PMA, transport pour compte d'autrui ?","a":"Copie conforme de la licence communautaire"},{"f":5,"n":6,"q":"Charge utile : PTAC 19 t, poids à vide 7 t ?","a":"12 t"},{"f":5,"n":7,"q":"Véhicule isolé 16 t PTAC, route prioritaire double sens : vitesse max ?","a":"80 km/h"},{"f":5,"n":8,"q":"Transport matières dangereuses en fourgon : formation particulière obligatoire ?","a":"Oui"},{"f":5,"n":9,"q":"Conduite interrompue 1 h 15 : comptée dans le repos journalier ?","a":"Non"},{"f":5,"n":10,"q":"Camion neuf : ceinture obligatoire ?","a":"Oui"},{"f":6,"n":1,"q":"En Espagne, numéro des secours depuis un portable ?","a":"112"},{"f":6,"n":2,"q":"Débrancher/modifier le limiteur de vitesse ?","a":"Vrai"},{"f":6,"n":3,"q":"Après 3 h de conduite continue, arrêt 10 min sur parking = pause ?","a":"Non"},{"f":6,"n":4,"q":"Signal concerne uniquement véhicules transport marchandises > 3,5 t PTAC ?","a":"Non"},{"f":6,"n":5,"q":"Licence transport intérieur : tout tonnage en France ?","a":"Faux"},{"f":6,"n":6,"q":"Sable dans véhicule isolé : charge max sur l'essieu le plus chargé du groupe moteur ?","a":"11,5 t"},{"f":6,"n":7,"q":"Camion neuf 19 t PTAC, agglomération sur portion relevée à 70 km/h : vitesse ?","a":"50 km/h"},{"f":6,"n":8,"q":"Éléments de la chaîne cinématique à vidanger ou ... ?","a":"Graissés"},{"f":6,"n":9,"q":"Attente pour décharger, temps inconnu : symbole du sélecteur d'activité ?","a":"Autres tâches"},{"f":6,"n":10,"q":"Pierre coincée entre roues jumelées peut entraîner l'éclatement d'un pneu : VRAI/FAUX ?","a":"Vrai"},{"f":7,"n":1,"q":"Type d'extincteur pour éteindre une voiture en flammes ?","a":"Poudre/Mousse/CO₂"},{"f":7,"n":2,"q":"Alcool : à partir de quelle quantité par litre de sang (permis > 3 ans) ?","a":"0,50 g/l"},{"f":7,"n":3,"q":"Descente dangereuse : dénivelé de 100 m par km parcouru ?","a":"Oui"},{"f":7,"n":4,"q":"Carte conducteur perdue : conduire avec la carte entreprise de l'employeur ?","a":"Non"},{"f":7,"n":5,"q":"Régime TIR simplifie les formalités douanières ?","a":"Vrai"},{"f":7,"n":6,"q":"Caisse bâchée : largeur maximale ?","a":"2,55 m"},{"f":7,"n":7,"q":"Camion neuf 26 t PTAC : vitesse sur autoroute ?","a":"90 km/h"},{"f":7,"n":8,"q":"Moteur Diesel, temps « admission » aspire ?","a":"De l'air"},{"f":7,"n":9,"q":"Durée minimale normale de repos hebdomadaire ?","a":"45 h"},{"f":7,"n":10,"q":"Gravier : charge max par essieu trouvée sur la plaque constructeur ?","a":"Vrai"},{"f":8,"n":1,"q":"Constat européen (modèle allemand, italien, espagnol) : mêmes rubriques que le français ?","a":"Oui"},{"f":8,"n":2,"q":"Catégories B, C, CE + drogue avec voiture perso : perte de la catégorie B uniquement ?","a":"Faux"},{"f":8,"n":3,"q":"Délai max pour télécharger les données de la carte conducteur ?","a":"28 jours"},{"f":8,"n":4,"q":"Temps de conduite pour venir à l'entreprise en véhicule personnel : à ajouter ?","a":"Non"},{"f":8,"n":5,"q":"Transports non onéreux des marchandises de sa propre entreprise ?","a":"Compte propre/Privé"},{"f":8,"n":6,"q":"Longueur maximale camion isolé 2 essieux ?","a":"12 m"},{"f":8,"n":7,"q":"Camion neuf 19 t PTAC : vitesse route non prioritaire ?","a":"80 km/h"},{"f":8,"n":8,"q":"Signal : transport de produits dangereux ou explosifs ?","a":"Produits explosifs"},{"f":8,"n":9,"q":"Turbocompresseur diminue l'air admis dans les cylindres ?","a":"Non"},{"f":8,"n":10,"q":"Freiner désactive obligatoirement le régulateur de vitesse ?","a":"Vrai"},{"f":9,"n":1,"q":"Signal de détresse peut remplacer le triangle de présignalisation (PTAC > 3,5 t) ?","a":"Non"},{"f":9,"n":2,"q":"Non-respect limitations tonnage ponts ?","a":"Oui"},{"f":9,"n":3,"q":"Double équipage : temps sur couchette en circulation = repos journalier ?","a":"Non"},{"f":9,"n":4,"q":"Signalisation de présignalisation peut annoncer une barrière de dégel ?","a":"Vrai"},{"f":9,"n":5,"q":"Contrôle technique : véhicule accepté, lettre sur CI ?","a":"A"},{"f":9,"n":6,"q":"PTAC maximal véhicule isolé 2 essieux ?","a":"19 t"},{"f":9,"n":7,"q":"Camion > 7,5 t PTAC : quand finit l'interdiction fin de semaine ?","a":"Dimanche à 22 h"},{"f":9,"n":8,"q":"Circuit Diesel : pompe d'injection HP + pompe ... ?","a":"D'alimentation"},{"f":9,"n":9,"q":"Carte conducteur perdue : conduire sans carte max ?","a":"15 jours"},{"f":9,"n":10,"q":"Camion neuf : passager doit attacher sa ceinture ?","a":"Oui"},{"f":10,"n":1,"q":"Voie de détresse : véhicule gravement endommagé ? (réponse attendue : NON, conçu pour) ?","a":"Non"},{"f":10,"n":2,"q":"Symbole chronotachygraphe quand on nettoie le véhicule ?","a":"Autres tâches"},{"f":10,"n":3,"q":"Réglementation sociale européenne applicable à un conducteur non salarié propriétaire ?","a":"Oui"},{"f":10,"n":4,"q":"Signal concerne uniquement les véhicules isolés ?","a":"Non"},{"f":10,"n":5,"q":"Camion carrossé atelier agréé : délai max 1re visite technique ?","a":"12 mois/1 an"},{"f":10,"n":6,"q":"Poids à vide : réservoirs remplis ?","a":"Oui"},{"f":10,"n":7,"q":"Hors agglo double sens, on suit un camion à 70 km/h : intervalle min ?","a":"50 m"},{"f":10,"n":8,"q":"Filtres à carburant entre pompe d'alimentation et pompe d'injection HP ?","a":"Vrai"},{"f":10,"n":9,"q":"Preuves d'activité : journée en cours + ... jours précédents ?","a":"56 (jour selon corrigé ; à confirmer, réglementation usuelle = 28 jours)"},{"f":10,"n":10,"q":"Au-delà de quel PTAC : dispositif complémentaire de signalisation arrière ?","a":"6 t (selon corrigé, à confirmer)"},{"f":11,"n":1,"q":"Accident avec véhicule en cause : forces de l'ordre peuvent saisir la carte conducteur ?","a":"Oui"},{"f":11,"n":2,"q":"Catégorie permis pour tracteur solo 10 t PTAC / 38 t PTRA non attelé ?","a":"C"},{"f":11,"n":3,"q":"Conducteur peut bâcher/débâcher pendant une pause ? (piège vs fiche 1 : rangement du chargement interdit) ?","a":"Non"},{"f":11,"n":4,"q":"Véhicule 2,30 m de large, signal 2,30 m : continuer ?","a":"Oui"},{"f":11,"n":5,"q":"Document accompagnant la marchandise pour compte d'autrui ?","a":"Lettre de voiture"},{"f":11,"n":6,"q":"Longueur max camion isolé 3 essieux ?","a":"12 m"},{"f":11,"n":7,"q":"Denrées périssables : continuer le samedi après 22 h ?","a":"Oui"},{"f":11,"n":8,"q":"Embrayage nécessaire au passage des vitesses sur les seules boîtes mécaniques ?","a":"Non"},{"f":11,"n":9,"q":"Repos journalier fractionné : durée minimale totale ?","a":"12 h"},{"f":11,"n":10,"q":"Dispositifs réfléchissants triangulaires = véhicule isolé ?","a":"Faux"},{"f":12,"n":1,"q":"Panneaux de signalisation détériorés : signaler à l'assureur ?","a":"Oui"},{"f":12,"n":2,"q":"Signal annonce voie de détresse sur ma gauche ?","a":"Non"},{"f":12,"n":3,"q":"Durée maximale de conduite continue ?","a":"4 h 30"},{"f":12,"n":4,"q":"Symbole chrono quand on part déjeuner ?","a":"Pause/repos"},{"f":12,"n":5,"q":"Camion 19 t + bétonnière sur roues 400 kg : un seul certificat d'immatriculation ?","a":"Oui"},{"f":12,"n":6,"q":"Chargement peut dépasser l'aplomb avant du véhicule ?","a":"Non"},{"f":12,"n":7,"q":"Au-dessous de quelle hauteur libre un pont est-elle signalée ?","a":"4,30 m"},{"f":12,"n":8,"q":"Un seul pneu lisse entraîne l'immobilisation du véhicule ?","a":"Vrai"},{"f":12,"n":9,"q":"Marche arrière sert à inverser le sens de rotation de l'arbre de transmission ?","a":"Oui"},{"f":12,"n":10,"q":"Circuit électrique du chronotachygraphe indépendant du coupe-batteries ?","a":"Oui"},{"f":13,"n":1,"q":"Accidents corporels PL/voiture majoritairement même sens ?","a":"Vrai"},{"f":13,"n":2,"q":"À vide, poids à vide 5 t / PTAC 15 t : signal 5,5 t, je peux passer ?","a":"Non"},{"f":13,"n":3,"q":"Premier arrêt de 15 min sur parking = pause ?","a":"Oui"},{"f":13,"n":4,"q":"Symbole chrono pour les vérifications avant départ ?","a":"Autres tâches"},{"f":13,"n":5,"q":"Mention « TIR » sur plaque arrière ?","a":"Transit International Routier"},{"f":13,"n":6,"q":"Poids réel peut être égal au PTAC ?","a":"Oui"},{"f":13,"n":7,"q":"En agglo derrière un camion : intervalle min ?","a":"Distance parcourue en 2 secondes"},{"f":13,"n":8,"q":"Arrimage contrôlé par le conducteur après chargement par manutentionnaire ?","a":"Oui"},{"f":13,"n":9,"q":"Pont court = couple plus important et vitesse plus faible ?","a":"Vrai"},{"f":13,"n":10,"q":"Périodicité vérifications techniques chronotachygraphes ?","a":"2 ans"},{"f":14,"n":1,"q":"Chargement tombé : dispositif obligatoire pour prévenir les usagers ?","a":"Triangle de présignalisation"},{"f":14,"n":2,"q":"Premier permis groupe lourd hors diplômes pro : formation avant transport public ?","a":"FIMO"},{"f":14,"n":3,"q":"Ticket chrono, carte conducteur insérée : inscrire son nom ?","a":"Non"},{"f":14,"n":4,"q":"Durée de validité carte conducteur ?","a":"5 ans"},{"f":14,"n":5,"q":"Dernière visite technique il y a 8 mois : en infraction ?","a":"Non"},{"f":14,"n":6,"q":"PTAC maximal véhicule isolé 3 essieux ?","a":"26 t"},{"f":14,"n":7,"q":"Tracteur en solo : mêmes limitations de vitesse que attelé ?","a":"Oui"},{"f":14,"n":8,"q":"Signal peut concerner faible quantité de produits polluants ?","a":"Oui"},{"f":14,"n":9,"q":"Mécanisme de direction comprend une « bielle pendante » ?","a":"Vrai"},{"f":14,"n":10,"q":"Chaînes à neige : roues motrices ?","a":"Roues motrices"},{"f":15,"n":1,"q":"Plaque orange 33 doublé = pollue les eaux ?","a":"Faux"},{"f":15,"n":2,"q":"Avec permis C : PTAC max de la remorque attelée ?","a":"750 kg"},{"f":15,"n":3,"q":"Véhicule de dépannage soumis réglementation sociale dans 100 km ?","a":"Non"},{"f":15,"n":4,"q":"Copie papier des données numériques conservées entreprise ?","a":"Oui (corrigé par Donald après erreur de retranscription)"},{"f":15,"n":5,"q":"Lettre de voiture doit détailler la nature des marchandises ?","a":"Vrai"},{"f":15,"n":6,"q":"Charge utile : PTAC 32 t, poids à vide 9 t ?","a":"23 t"},{"f":15,"n":7,"q":"Périphérique parisien : camions à 80 km/h ?","a":"Faux"},{"f":15,"n":8,"q":"Signal indique un arrêt d'autobus ?","a":"Faux"},{"f":15,"n":9,"q":"Suspension réglant la hauteur du véhicule ?","a":"Pneumatique"},{"f":15,"n":10,"q":"ABS : avantage principal = réduire distances de freinage ?","a":"Non"},{"f":16,"n":1,"q":"Constat amiable = preuve de responsabilité ?","a":"Oui"},{"f":16,"n":2,"q":"Camion-citerne carburant non dégazé à vide : formation particulière obligatoire ?","a":"Oui"},{"f":16,"n":3,"q":"Signal concerne les seuls produits polluants ?","a":"Non"},{"f":16,"n":4,"q":"Ticket chrono : temps de conduite et autres tâches ?","a":"Oui"},{"f":16,"n":5,"q":"Licence communautaire : transports dans toute l'UE ?","a":"Oui"},{"f":16,"n":6,"q":"Charge max essieu isolé ?","a":"13 t"},{"f":16,"n":7,"q":"Camion neuf 19 t PTAC : vitesse route prioritaire ?","a":"80 km/h"},{"f":16,"n":8,"q":"Recréation des pneumatiques uniquement par un spécialiste ?","a":"Oui"},{"f":16,"n":9,"q":"Coupure de 4 h : durée min de repos suivant pour repos journalier ?","a":"9 h"},{"f":16,"n":10,"q":"Charge max par essieu sur plaque de tare et de surface ?","a":"Faux"},{"f":17,"n":1,"q":"Plus fort taux d'accidents : pendant le travail hors conduite ?","a":"Oui"},{"f":17,"n":2,"q":"Excès de vitesse de 42 km/h : repartir si je reconnais l'infraction ?","a":"Non"},{"f":17,"n":3,"q":"Pendant une pause : autorisé à décharger le véhicule ?","a":"Non"},{"f":17,"n":4,"q":"Coupure de 2 h : durée min du repos suivant pour le repos journalier ?","a":"11 h"},{"f":17,"n":5,"q":"Date limite de validité de la dernière visite technique inscrite sur le CI ?","a":"Oui"},{"f":17,"n":6,"q":"Caisse réfrigérée : largeur maximale ?","a":"2,60 m"},{"f":17,"n":7,"q":"Camion 26 t PTAC / 10 t PV, barrière de dégel 12 t demi-charge autorisée : poids max du chargement ?","a":"8 t"},{"f":17,"n":8,"q":"Par temps sec, ce signal me concerne ?","a":"Oui"},{"f":17,"n":9,"q":"Frein de parc serré : le cylindre à ressort se remplit d'air ?","a":"Faux"},{"f":17,"n":10,"q":"Profondeur min des rainures principales d'un pneu PL ?","a":"1 mm"},{"f":18,"n":1,"q":"Données chrono numérique = preuve devant tribunal ?","a":"Oui"},{"f":18,"n":2,"q":"Permis invalide (voiture perso) : continuer à conduire le camion ?","a":"Non"},{"f":18,"n":3,"q":"Signal interdit le dépassement aux véhicules PTAC > 3,5 t ?","a":"Non"},{"f":18,"n":4,"q":"Conduite sans arrêt depuis 8 h ce matin, il est 12 h 40 : en infraction ?","a":"Oui"},{"f":18,"n":5,"q":"Contrôle des temps sur route : période à présenter en plus de la journée ?","a":"56 jours précédents"},{"f":18,"n":6,"q":"Véhicule isolé 2 essieux : surcharge essieu arrière possible même si poids réel ≤ PTAC ?","a":"Oui"},{"f":18,"n":7,"q":"Camion neuf 19 t PTAC : vitesse route à sens unique prioritaire ?","a":"80 km/h"},{"f":18,"n":8,"q":"Circuit de freinage européen : freinage avant indépendant de l'arrière ?","a":"Vrai"},{"f":18,"n":9,"q":"Plein de carburant : symbole du sélecteur d'activité ?","a":"Autres tâches"},{"f":18,"n":10,"q":"Au-delà de quel PTAC : extincteur poudre 6 kg min à l'extérieur, camion neuf ?","a":"7,5 t"},{"f":19,"n":1,"q":"Sur autoroute : borne d'appel ou portable ?","a":"La borne d'appel"},{"f":19,"n":2,"q":"Route double sens 70, chrono indique 80 : sanction possible ?","a":"Oui"},{"f":19,"n":3,"q":"Camion de l'entreprise ramené chez soi : temps pour aller au dépôt le matin compté conduite ?","a":"Oui"},{"f":19,"n":4,"q":"Après 2 h de conduite : durée min du 1er arrêt compté comme pause ?","a":"15 min"},{"f":19,"n":5,"q":"Transport public : lettre de voiture avec état récapitulatif pour plusieurs voyages ?","a":"Oui"},{"f":19,"n":6,"q":"Majoration max du PTAC pour dispositif ralentisseur de 400 kg ?","a":"400 kg"},{"f":19,"n":7,"q":"Tracteur solo 19 t PTAC / 38 t PTRA : vitesse route non prioritaire ?","a":"60 km/h"},{"f":19,"n":8,"q":"En agglo, signal implanté 50 m avant le carrefour à sens giratoire ?","a":"Oui"},{"f":19,"n":9,"q":"ABS peut fonctionner en même temps que les ralentisseurs ?","a":"Oui"},{"f":19,"n":10,"q":"Extincteur obligatoire camion isolé neuf > 7,5 t : intérieur ou extérieur ?","a":"À l'extérieur"},{"f":20,"n":1,"q":"Plaque orange 2 rectangles sans inscription ?","a":"Transport de matières dangereuses"},{"f":20,"n":2,"q":"Contrôle sur route : présenter la CQC obligatoire ?","a":"Oui"},{"f":20,"n":3,"q":"Hors agglo, signal implanté 100 m avant le carrefour à sens giratoire ?","a":"Non"},{"f":20,"n":4,"q":"Conduite interrompue 45 min : comptée dans le repos journalier ?","a":"Non"},{"f":20,"n":5,"q":"Transport public, plusieurs destinataires même journée : une seule lettre de voiture avec état récapitulatif ?","a":"Oui"},{"f":20,"n":6,"q":"Béton liquide, camion isolé 4 essieux, pesée 30,5 t : droit de prendre la route ?","a":"Oui"},{"f":20,"n":7,"q":"Tracteur solo 19 t PTAC / 38 t PTRA : vitesse route prioritaire ?","a":"80 km/h"},{"f":20,"n":8,"q":"Ralentisseur hydraulique situé sur ... ?","a":"La transmission / l'arbre de transmission"},{"f":20,"n":9,"q":"Durée minimale normale de repos journalier non fractionné ?","a":"11 h"},{"f":20,"n":10,"q":"Extincteur à éviter pour un feu d'hydrocarbure ?","a":"Un extincteur à eau"}];
+</script>
+<script>
+const FICHES = [
+  {
+    id: 1, title: "Fiche 1 — Conduite dans des conditions difficiles",
+    recit: [
+      ["CONDUITE ET COMPORTEMENT",
+       "<b>Pluie</b> : réduire la vitesse, respecter la réglementation spécifique ; augmenter les interdistances ; éviter les freinages brusques ; utiliser le frein moteur ; allumer les feux SAUF les feux de brouillard arrière ; utiliser les accessoires (ventilation, clim, dégivrage des rétros).",
+       "<b>Brouillard</b> : réduire la vitesse (50 km/h si visibilité &lt; 50 m), respecter les distances de sécurité ; feux de croisement ou de brouillard ; se guider avec le marquage au sol.",
+       "<b>Vent</b> : réduire la vitesse, prévoir et éviter les écarts de direction, surtout quand zones abritées et exposées se succèdent : ponts, bâtiments, croisements, dépassements.",
+       "<b>Neige et verglas</b> : allumer les feux, réduire la vitesse, augmenter la distance de sécurité ; équipements appropriés ; commandes avec souplesse ; respecter la réglementation (chaînes, barrières de dégel).",
+       "<b>Nuit</b> : accidents 2 fois plus graves que le jour. Causes : vitesse, manque de visibilité, fatigue, alcool. L'éblouissement altère la vision des couleurs, réduit le champ visuel, diminue l'acuité visuelle, augmente avec la fatigue et les problèmes de vue."],
+      ["PRÉCAUTIONS",
+       "<b>Avant le trajet</b> : contrôler l'état, la propreté, le réglage et le fonctionnement des feux ; vérifier les batteries ; avoir ampoules de rechange, fusibles et lampe de poche.",
+       "<b>Pendant le trajet</b> : pauses plus souvent ; adapter l'allure aux conditions météo, d'adhérence et de visibilité ; se guider avec les marquages au sol ; de nuit ralentir davantage en virage ; en cas d'éblouissement, regarder le bord droit de la route le plus loin possible ; se méfier du « coup de pompe » du petit matin.",
+       "<b>Informations routières</b> : Internet (bison-futé), police, gendarmerie, autoroute infos, radios 24h/24h."]
+    ],
+    quiz: [
+      { q: "Brouillard : vitesse maximale si la visibilité est inférieure à 50 m ?", opts: ["50 km/h", "30 km/h", "70 km/h", "60 km/h"], a: 0, e: "50 km/h si visibilité &lt; 50 m. Piège classique : 30 km/h n'existe pas pour le brouillard." },
+      { q: "Sous la pluie, quels feux ne faut-il PAS allumer ?", opts: ["Les feux de brouillard arrière", "Les feux de croisement", "Les feux de position", "Les feux de route"], a: 0, e: "Sous la pluie on n'allume PAS les feux de brouillard arrière (ils éblouissent et sont réservés au brouillard)." },
+      { q: "La nuit, les accidents sont...", opts: ["2 fois plus graves que le jour", "2 fois moins graves", "Aussi graves qu'en journée", "13 fois plus graves"], a: 0, e: "2 fois plus graves. Le « 13 fois » appartient à la fiche 4 (poids lourd à l'arrêt) : ne pas mélanger les chiffres !" },
+      { q: "En cas d'éblouissement, il faut regarder...", opts: ["Le bord droit de la route le plus loin possible", "Le véhicule qui arrive en face", "Le tableau de bord", "Le rétroviseur"], a: 0, e: "Regarder le bord droit de la route le plus loin possible, sans fixer les phares adverse." },
+      { q: "Que vérifie-t-on AVANT un trajet de nuit ?", opts: ["Feux + batteries + ampoules, fusibles et lampe de poche", "Uniquement le niveau de gazole", "La pression des pneus uniquement", "Rien de spécial"], a: 0, e: "État, propreté, réglage et fonctionnement des feux ; batteries ; ampoules de rechange, fusibles, lampe de poche." },
+      { q: "Causes principales des accidents de nuit :", opts: ["Vitesse, manque de visibilité, fatigue, alcool", "Météo, trafic, pistes cyclables", "Surcharge, vent, brouillard uniquement", "Panne moteur et éclairage public"], a: 0, e: "Vitesse, manque de visibilité, fatigue, absorption d'alcool." }
+    ]
+  },
+  {
+    id: 2, title: "Fiche 2 — Comportement en cas d'accident",
+    recit: [
+      ["GESTES D'URGENCE (P.A.S.)",
+       "<b>Protéger</b> : signaler l'accident aux autres usagers (éviter le suraccident) ; gilet haute visibilité ; triangle(s) de présignalisation ; feux de détresse ; de nuit, éclairer l'accident.",
+       "<b>Alerter</b> : Police ou Gendarmerie, voire pompiers ; bornes d'appel si on arrive le premier. SAMU 15 ; Police 17 ; Pompiers 18 ; 112 = numéro unique (portable ou fixe). Signaler : lieu, gravité, nombre de blessés.",
+       "<b>Secourir</b> : couvrir les blessés, leur parler, les rassurer. Ne rien faire en cas de méconnaissance !"],
+      ["PROTECTION DES PERSONNES",
+       "Ne pas donner à boire à un blessé ; ne pas déplacer un blessé (sauf nécessité immédiate : incendie, noyade) ; ne pas enlever le casque à un motard ; pas de gestes non maîtrisés."],
+      ["CONDUITE À TENIR",
+       "<b>Accidents matériels</b> : garder calme et courtoisie ; dégager les lieux dès que possible (véhicule lourd = encombrement) ; si véhicule hors service, protéger les lieux ; prévenir l'entreprise ; constat amiable.",
+       "<b>Constat amiable européen</b> : non obligatoire mais fortement recommandé ; utilisable dans toute l'UE. Recto rédigé en présence de la partie adverse (identités, assureurs, date, heure, lieu, dégâts, circonstances, croquis). Total des croix inscrit, les 2 parties signent AVANT de séparer les 2 exemplaires carbonés. Verso complété individuellement, envoi à l'assureur sous 5 jours ouvrés."]
+    ],
+    quiz: [
+      { q: "Que signifie P.A.S. ?", opts: ["Protéger, Alerter, Secourir", "Prévenir, Arrêter, Signaler", "Protéger, Avancer, Sauver", "Paniquer, Appeler, Sortir"], a: 0, e: "Protéger, Alerter, Secourir, dans cet ordre." },
+      { q: "Le numéro d'urgence unique européen est :", opts: ["112", "911", "15", "114"], a: 0, e: "112, valable depuis portable ou fixe. 15 = SAMU, 17 = police, 18 = pompiers." },
+      { q: "Que ne faut-il JAMAIS faire à un blessé ?", opts: ["Lui donner à boire", "Le couvrir", "Lui parler", "Le rassurer"], a: 0, e: "Jamais à boire, jamais le déplacer (sauf nécessité immédiate), jamais retirer le casque d'un motard." },
+      { q: "Envoi du constat amiable à l'assureur sous :", opts: ["5 jours ouvrés", "48 heures", "10 jours calendaires", "1 mois"], a: 0, e: "5 jours ouvrés pour un accident matériel." },
+      { q: "Quand signe-t-on le recto du constat ?", opts: ["Avant de séparer les 2 exemplaires", "Après les avoir séparés", "Le lendemain, une fois seul", "La signature est facultative"], a: 0, e: "Total des croix inscrit, on signe AVANT de séparer les exemplaires carbonés : ensuite plus aucune modification du recto possible." },
+      { q: "Un motard est blessé. Que faites-vous ?", opts: ["Je ne retire jamais son casque", "Je retire son casque pour qu'il respire", "Je le soulève pour l'asseoir", "Je lui donne de l'eau"], a: 0, e: "On ne retire jamais le casque d'un motard blessé, on ne déplace pas, on ne donne pas à boire." }
+    ]
+  },
+  {
+    id: 3, title: "Fiche 3 — Conduite en montagne",
+    recit: [
+      ["DANGERS",
+       "Risques liés à l'infrastructure routière, au type de véhicule, aux conditions météo.",
+       "En déclivité, l'énergie cinétique augmente la vitesse, qui peut devenir difficile à maîtriser.",
+       "Croisements difficiles : route sinueuse, étroite, pentue ; usagers surpris par le gabarit. Croisement difficile = priorité au véhicule MONTANT.",
+       "Trajectoires en virage (épingles à cheveux) plus difficiles ; usagers surprenants (déneigement...).",
+       "Freins qui s'échauffent si frein moteur, ralentisseur et freins mal utilisés (poids + chargement y contribuent).",
+       "Surchauffe moteur en montée possible ; météo : neige, brouillard, verglas."],
+      ["PRÉCAUTIONS",
+       "<b>Conduite</b> : réduire et adapter sa vitesse à la pente ; choisir les bons rapports de boîte (frein moteur) ; combiner à bon escient freins et ralentisseur(s) ; avertir plus souvent (klaxon, appels de feux).",
+       "<b>Dispositifs antidérapants</b> : chaînes, pneus à crampons selon la réglementation et la météo.",
+       "<b>Informations routières</b> : état des routes, ouverture/fermeture des cols ; préférer les tunnels routiers plutôt que les passages de cols."]
+    ],
+    quiz: [
+      { q: "En croisement difficile en montagne, la priorité est au véhicule...", opts: ["Montant", "Descendant", "Le plus lourd", "Le plus proche du sommet"], a: 0, e: "Priorité au véhicule MONTANT : il a besoin d'élan pour grimper." },
+      { q: "Quel risque moteur faut-il craindre en montée ?", opts: ["La surchauffe moteur", "La panne de batterie", "La crevaison", "Le gel du gazole"], a: 0, e: "Risque de surchauffe moteur en montée, pouvant occasionner des dégâts." },
+      { q: "Itinéraire conseillé en montagne :", opts: ["Préférer les tunnels routiers aux cols", "Préférer les cols aux tunnels", "Toujours éviter les tunnels", "Peu importe"], a: 0, e: "On préfère les tunnels routiers plutôt que les passages des cols." },
+      { q: "Comment avertir en montagne si nécessaire ?", opts: ["Klaxon et appels de feux", "Klaxon interdit en montagne", "Appels de feux uniquement", "En agitant le gilet"], a: 0, e: "Avertir plus fréquemment : klaxon (avertisseur sonore) et appels lumineux." },
+      { q: "Pourquoi les freins peuvent-ils s'échauffer en montagne ?", opts: ["Frein moteur, ralentisseur et freins mal utilisés, avec le poids et le chargement", "Parce qu'il fait chaud", "À cause de la climatisation", "Uniquement sous la pluie"], a: 0, e: "Freins sollicités à mauvais escient + poids du véhicule et nature du chargement = échauffement rapide." },
+      { q: "En descente, il faut...", opts: ["Adapter sa vitesse, choisir le bon rapport, combiner freins et ralentisseur", "Descendre au point mort", "Freiner uniquement en bas", "Accélérer pour passer vite"], a: 0, e: "Réduire et adapter la vitesse à la pente, bons rapports de boîte (frein moteur), combiner freins et ralentisseur(s)." }
+    ]
+  },
+  {
+    id: 4, title: "Fiche 4 — Gestes et postures / accidents du travail",
+    recit: [
+      ["GESTES ET POSTURES À ADOPTER",
+       "<b>Véhicule</b> : rester attentif à la montée/descente de cabine (chute, foulure, entorse, fracture) ; ne pas sauter ; 3 points d'appui et descendre FACE aux marchepieds ; bien régler siège, dossier, volant ; ceinture obligatoire ; prudence au nettoyage (marchepieds, échelles, poignées, sols mouillés des aires de lavage).",
+       "<b>Chargement</b> : dos droit, pieds de part et d'autre de l'objet, fléchir les jambes pour prendre la charge, soulever avec les jambes (extension).",
+       "<b>EPI</b> : selon les cas, gants, chaussures de sécurité, veste imperméable, gilet haute visibilité."],
+      ["IMPORTANCE DES ACCIDENTS",
+       "<b>Définitions</b> : accident de travail pendant l'exercice d'une profession salariée ou non ; lors de déplacements professionnels de plus d'une journée ; au cours des trajets domicile-entreprise connus à l'avance. Les AT surviennent en circulation ET à l'arrêt !",
+       "<b>Chiffres (CNAM)</b> : transport routier de marchandises = plus de 424 000 salariés dont ~320 000 conducteurs (2024). Près de 25 000 AT et plus de 1 300 accidents de trajet en 2022. En 2024, sur 2 297 accidents impliquant un PL : 399 personnes tuées dont seulement 30 usagers de PL (25 conducteurs et 5 passagers)."],
+      ["DANGERS ET RISQUES",
+       "Un poids lourd est 13 fois plus dangereux À L'ARRÊT qu'en circulation. En 2019 : 5 669 AT dus aux chutes.",
+       "Risques : manutentions manuelles ; chutes de plain-pied (2 997 en 2019) ; chutes de hauteur (2 672 en 2019 : bâchages, cabines hautes, hayons) ; risques routiers (ballants : liquides, vrac, viandes suspendues) ; agressions ; autres.",
+       "Lésions : traumatismes internes (hernies), entorses, chocs, petites blessures, brûlures, écrasements..."]
+    ],
+    quiz: [
+      { q: "Pour descendre de cabine :", opts: ["3 points d'appui, FACE aux marchepieds", "2 points d'appui, dos aux marchepieds", "On saute pour gagner du temps", "3 points d'appui, dos aux marchepieds"], a: 0, e: "Conserver 3 points d'appui et descendre FACE aux marchepieds (attention aux marches glissantes). Ne jamais sauter." },
+      { q: "Pour porter une charge lourde :", opts: ["Dos droit, jambes fléchies, soulever avec les jambes", "Dos fléchi, jambes tendues", "Le dos fait tout le travail", "Un seul bras, côté dominant"], a: 0, e: "Dos droit, pieds de part et d'autre, fléchir les jambes, soulever avec les jambes (extension)." },
+      { q: "Un poids lourd est combien de fois plus dangereux à l'arrêt qu'en circulation ?", opts: ["13 fois", "2 fois", "5 fois", "30 fois"], a: 0, e: "13 fois plus dangereux à l'arrêt (manutention, manœuvres, portes...). Ton piège préféré : ne pas confondre avec le « 2 fois » de la nuit (fiche 1)." },
+      { q: "En 2024, sur 2 297 accidents impliquant un PL, combien de tués ?", opts: ["399, dont seulement 30 usagers de PL", "399, dont 300 usagers de PL", "30 tués au total", "2 997 tués"], a: 0, e: "399 personnes tuées dont seulement 30 usagers de poids lourd (25 conducteurs + 5 passagers)." },
+      { q: "Chutes de plain-pied vs chutes de hauteur en 2019 :", opts: ["2 997 plain-pied / 2 672 hauteur", "2 672 plain-pied / 2 997 hauteur", "5 669 plain-pied / 30 hauteur", "2 997 / 2 997"], a: 0, e: "2 997 chutes de plain-pied et 2 672 chutes de hauteur en 2019. Et 5 669 = total des AT dus aux chutes." },
+      { q: "Combien de conducteurs dans le transport routier de marchandises (2024) ?", opts: ["Environ 320 000", "Environ 32 000", "Environ 424 000", "Environ 25 000"], a: 0, e: "~320 000 conducteurs sur plus de 424 000 salariés. 25 000 = le nombre d'AT par an. Attention aux chiffres pièges !" }
+    ]
+  },
+  {
+    id: 5, title: "Fiche 5 — Chargement, surcharge",
+    recit: [
+      ["CHARGEMENT (RESPONSABILITÉ DU CONDUCTEUR)",
+       "<b>Précautions</b> : masses maximales autorisées à ne pas dépasser ; équilibrer, répartir et bien arrimer le chargement ; organiser la tournée selon l'itinéraire, les livraisons multiples et les déchargements successifs ; choisir l'itinéraire selon le gabarit (hauteur, largeur) et les masses (limitations de tonnage) ; adapter la vitesse pour tenir compte du centre de gravité.",
+       "<b>Risques d'un chargement défectueux</b> : obstruer la visibilité ; détériorer le véhicule (châssis, moteur, freins) ; déports au freinage ; chute de la marchandise (danger pour les autres usagers) ; déséquilibrer ou renverser le véhicule ; endommager la voie et les ponts ; refus de garantie de l'assureur en cas d'accident."],
+      ["SURCHARGE",
+       "Véhicule isolé : la masse réelle sur bascule ne doit pas dépasser le PTAC.",
+       "Camions remorque et trains routiers : masse réelle ≤ la plus petite des 2 valeurs : somme des PTAC ou PTRA.",
+       "Véhicules articulés : masse réelle ≤ la plus petite des 2 valeurs : PV tracteur + PTAC semi-remorque. Respecter le poids à l'essieu. Attention au chargement en vrac !"],
+      ["SANCTIONS",
+       "Surcharge ≤ 5 % : 135 € forfaitaire.",
+       "Surcharge &gt; 5 % : immobilisation."]
+    ],
+    quiz: [
+      { q: "Surcharge de moins de 5 % :", opts: ["135 € forfaitaire", "Immobilisation du véhicule", "Simple avertissement", "Retrait de permis"], a: 0, e: "≤ 5 % = amende forfaitaire de 135 €. C'est au-delà de 5 % que ça devient grave." },
+      { q: "Surcharge de plus de 5 % :", opts: ["Immobilisation du véhicule", "135 € et on repart", "Amende de 1 500 €", "Rien si c'est le client qui a chargé"], a: 0, e: "&gt; 5 % = immobilisation. On ne roule pas, on décharge ! Et « c'est le client qui a chargé » n'est jamais une excuse." },
+      { q: "Les 3 précautions clés du chargement :", opts: ["Poids, répartition, arrimage", "Couleur, taille, marque", "Poids, vitesse, carburant", "Répartition, itinéraire, klaxon"], a: 0, e: "Poids + répartition + arrimage (plus classement de la commande, itinéraire et vitesse)." },
+      { q: "Le poids réel doit être...", opts: ["Inférieur ou égal au PTAC/PTRA et au poids par essieu", "Inférieur ou égal au poids du tracteur seul", "De 5 % max au-dessus du PTAC", "Libre si le trajet est court"], a: 0, e: "Poids réel ≤ PTAC/PTRA et ≤ poids à l'essieu. Attention particulière au chargement en vrac." },
+      { q: "Risques d'un mauvais chargement :", opts: ["Déséquilibre, renversement, freinage et visibilité", "Uniquement la consommation", "Uniquement le confort", "Aucun si bien arrimé... même en vrac"], a: 0, e: "Déséquilibre + renversement ; freinage + visibilité." }
+    ]
+  },
+  {
+    id: 6, title: "Fiche 6 — Dépassement",
+    recit: [
+      ["AVANT LE DÉPASSEMENT",
+       "Le dépassement avec un véhicule lourd demande une grande attention : gabarit imposant et poids privant d'accélération.",
+       "Connaître son véhicule (accélération, limiteur/régulateur). Tenir compte de la différence d'allure (grande inertie) et de l'espace libre nécessaire.",
+       "Utiliser les avertisseurs sonores et lumineux. Respecter la signalisation et le Code de la route.",
+       "Ne pas dépasser : sur la 3e voie (véhicule lourd &gt; 3,5 t et/ou ensemble long &gt; 7 m) ; lorsqu'au moins une voie est couverte de neige.",
+       "Possibilité de dépasser un cycliste en chevauchant la ligne continue."],
+      ["PENDANT LE DÉPASSEMENT",
+       "Respecter les distances latérales et longitudinales avec les deux-roues et les piétons. Surveiller à l'aide des rétroviseurs."],
+      ["APRÈS LE DÉPASSEMENT",
+       "Ne pas gêner le véhicule dépassé. Surveiller le rabattement avec les rétros de droite. Signaler tout rabattement avec le clignotant."],
+      ["DANGERS ET ÊTRE DÉPASSÉ",
+       "Dangers : accrochage de l'usager dépassé (mauvaise appréciation des distances et des vitesses), départ.",
+       "Être dépassé : maintenir sa vitesse, contrôler les écarts."],
+      ["DISPOSITIFS DE PROTECTION",
+       "<b>Latéraux</b> : protection des deux-roues.",
+       "<b>Arrière</b> : protection contre l'encastrement des véhicules."]
+    ],
+    quiz: [
+      { q: "3e voie interdite pour un véhicule...", opts: ["De plus de 3,5 t et/ou de plus de 7 m", "De plus de 7,5 t uniquement", "De plus de 12 m uniquement", "De plus de 3,5 t uniquement"], a: 0, e: "&gt; 3,5 t ET/OU &gt; 7 m : 3e voie interdite. Piège : les deux critères comptent." },
+      { q: "Les dispositifs latéraux de protection protègent...", opts: ["Les deux-roues", "Contre l'encastrement des véhicules", "Le chargement", "Les rétros"], a: 0, e: "Latéraux = protection des deux-roues (cyclos, vélos) pour éviter de passer sous le camion." },
+      { q: "Le dispositif arrière protège contre...", opts: ["L'encastrement des véhicules", "Les deux-roues", "La surcharge", "Le recul"], a: 0, e: "Arrière = protection contre l'encastrement (un véhicule qui percute l'arrière ne passe pas sous le camion)." },
+      { q: "Quand on est dépassé, il faut...", opts: ["Maintenir sa vitesse et contrôler les écarts", "Accélérer", "Ralentir brusquement", "Se rabattre immédiatement"], a: 0, e: "On maintient sa vitesse et on contrôle les écarts. Jamais d'accélération en duel !" },
+      { q: "Dangers liés au dépassement :", opts: ["Accrochage, départ, appréciation des vitesses", "Surchauffe, crevaison, brouillard", "Surcharge uniquement", "Fatigue et éblouissement"], a: 0, e: "Accrochage + départ + appréciation des vitesses." },
+      { q: "On peut dépasser un cycliste en chevauchant la ligne continue :", opts: ["Vrai", "Faux, jamais", "Vrai, uniquement la nuit", "Vrai, uniquement en ville"], a: 0, e: "Vrai : le dépassement d'un cycliste est autorisé en chevauchant la ligne continue." },
+      { q: "Le dépassement est interdit lorsqu'...", opts: ["Au moins une voie de circulation est couverte de neige", "Il pleut", "Il fait nuit", "La vitesse est limitée à 80"], a: 0, e: "Interdit si au moins une voie est couverte de neige, et sur la 3e voie pour les véhicules lourds (> 3,5 t et/ou > 7 m)." },
+      { q: "Le chargement relève de la responsabilité...", opts: ["Du conducteur", "Du client", "De l'expéditeur", "Du transporteur uniquement"], a: 0, e: "Du conducteur ! Même si le chargement a été fait par d'autres, c'est lui qui est responsable." }
+    ]
+  },
+  {
+    id: 7, title: "Fiche 7 — Dynamique du véhicule",
+    recit: [
+      ["VITESSE",
+       "Un véhicule en mouvement possède une énergie cinétique (Ec) qui augmente proportionnellement avec sa masse et le carré de sa vitesse.",
+       "Pour arrêter le véhicule, il faut dissiper cette énergie à l'aide des freins qui la transforment en chaleur.",
+       "La vitesse est l'une des premières causes des accidents mortels."],
+      ["CENTRE DE GRAVITÉ",
+       "Le centre de gravité (CG) dépend de la construction du véhicule. Plus le véhicule est bas, plus il est stable.",
+       "Sa position varie avec la hauteur du chargement et son emplacement. Il influence la conduite et peut : créer des effets de ballant (oscillations longitudinales et/ou transversales) ; agrandir les trajectoires en virage et provoquer le renversement."],
+      ["FORCE CENTRIFUGE",
+       "C'est la force (Fc) qui, dans un virage, s'oppose à la force centripète et déporte le véhicule vers l'extérieur de la courbe.",
+       "Elle varie avec le carré de la vitesse, la masse du véhicule et le rayon de la courbe.",
+       "Au-delà de 30 km/h dans un carrefour giratoire, le renversement est pratiquement assuré !"],
+      ["ADAPTATION DANS LA CONDUITE",
+       "Répartir, équilibrer et arrimer le chargement.",
+       "Réduire la vitesse en fonction : du chargement ; de la configuration des lieux ; du rayon des virages, giratoires inclus.",
+       "Adopter une conduite souple. Toujours adapter la vitesse aux circonstances : signalisation, situations, état de la route, visibilité, éclairage."]
+    ],
+    quiz: [
+      { q: "L'énergie cinétique augmente proportionnellement avec...", opts: ["La masse et le carré de la vitesse", "La masse et la vitesse", "La vitesse uniquement", "Le carré de la masse"], a: 0, e: "Masse et carré de la vitesse : doubler la vitesse quadruple l'énergie à dissiper par les freins." },
+      { q: "Plus le véhicule est bas...", opts: ["Plus il est stable", "Moins il est stable", "Ça ne change rien", "Plus le CG est haut"], a: 0, e: "Plus le véhicule est bas, plus il est stable : centre de gravité bas = stabilité." },
+      { q: "La force centrifuge déporte le véhicule vers...", opts: ["L'extérieur de la courbe", "L'intérieur de la courbe", "Le haut", "Elle ne déporte pas"], a: 0, e: "Vers l'extérieur de la courbe ; elle s'oppose à la force centripète." },
+      { q: "Dans un giratoire, au-delà de quelle vitesse le renversement est-il pratiquement assuré ?", opts: ["30 km/h", "50 km/h", "20 km/h", "40 km/h"], a: 0, e: "Au-delà de 30 km/h dans un carrefour giratoire, le renversement est pratiquement assuré !" },
+      { q: "Les freins arrêtent le véhicule en transformant l'énergie cinétique en...", opts: ["Chaleur", "Électricité", "Mouvement", "Froid"], a: 0, e: "Les freins transforment l'énergie cinétique en chaleur, d'où l'échauffement en descente (fiche 3)." }
+    ]
+  },
+  {
+    id: 8, title: "Fiche 8 — Alcool, stupéfiants, médicaments",
+    recit: [
+      ["ALCOOL — LES TAUX",
+       "2 verres valent ± 0,50 g/l de sang (0,25 mg/l d'air expiré).",
+       "Chaque verre consommé fait monter le taux de ± 0,20 à 0,25 g/l ; le taux varie selon l'état de santé, la fatigue, le stress et les caractéristiques physiques.",
+       "Alcoolémie maximale : à jeun, une 1/2 heure après absorption ; au cours d'un repas, une heure après.",
+       "L'alcoolémie baisse de ± 0,10 à 0,15 g/l de sang par heure. Café salé, huile... : aucun « truc » n'élimine l'alcool plus rapidement."],
+      ["EFFETS",
+       "L'alcool agit sur le cerveau et le système nerveux.",
+       "Conditions physiques amoindries : champ visuel réduit ; vision troublée ; inattention voire sommeil ; perte de mémoire ; perte des apprentissages ; diminution des réflexes.",
+       "Comportement modifié : prise de risque exagérée ; agressivité et euphorie."],
+      ["SANCTIONS",
+       "Contravention si ≥ 0,50 g/l de sang ou ≥ 0,25 mg/l d'air expiré : amende de 135 € et retrait de 6 points.",
+       "Délit si ≥ 0,80 g/l de sang ou ≥ 0,40 mg/l d'air expiré : retrait de 6 points (et sanctions pénales du délit)."]
+    ],
+    quiz: [
+      { q: "2 verres valent environ...", opts: ["0,50 g/l de sang (0,25 mg/l d'air expiré)", "0,80 g/l de sang", "0,25 g/l de sang", "0,20 g/l de sang"], a: 0, e: "2 verres ≈ 0,50 g/l de sang = déjà la limite contraventionnelle !" },
+      { q: "Contravention (135 € + 6 points) dès :", opts: ["0,50 g/l de sang ou 0,25 mg/l d'air expiré", "0,80 g/l de sang", "0,40 mg/l d'air expiré", "1,0 g/l de sang"], a: 0, e: "0,50 g/l de sang OU 0,25 mg/l d'air. 0,80/0,40 c'est le délit, pas la contravention." },
+      { q: "Délit dès :", opts: ["0,80 g/l de sang ou 0,40 mg/l d'air expiré", "0,50 g/l de sang ou 0,25 mg/l d'air", "0,80 mg/l d'air expiré", "2 g/l de sang"], a: 0, e: "Délit ≥ 0,80 g/l de sang ou ≥ 0,40 mg/l d'air expiré. Piège d'unités : 0,80 g/l de sang mais 0,40 mg/l d'air !" },
+      { q: "L'alcoolémie baisse de combien par heure ?", opts: ["± 0,10 à 0,15 g/l de sang", "± 0,50 g/l de sang", "± 0,20 g/l par demi-heure", "Elle ne baisse pas sans café"], a: 0, e: "± 0,10 à 0,15 g/l par heure : c'est le seul vrai remède, le temps." },
+      { q: "Le café salé ou l'huile éliminent l'alcool plus vite :", opts: ["Faux, aucun truc ne fonctionne", "Vrai, le café salé", "Vrai, une cuillère d'huile", "Vrai si on transpire"], a: 0, e: "Faux ! Seul le temps fait baisser l'alcoolémie (0,10-0,15 g/l par heure)." }
+    ]
+  },
+  {
+    id: 9, title: "Fiche 9 — Écoconduite, conduite citoyenne",
+    recit: [
+      ["ÉCOCONDUITE — RÈGLES DE BASE",
+       "Objectif : préserver l'environnement, économiser carburant et matériel.",
+       "Véhicule bien entretenu ; avec BV manuelle, changer les rapports dans la plage du compte-tours ; avec BV automatique, utiliser les programmes économiques.",
+       "Connaître la motorisation : couple, puissance, régime optimal. Maintenir une vitesse stable ; préférer 80 km/h régulé plutôt que 90 ; garder le régime moteur près du couple maximal.",
+       "Anticiper le trafic, conduire avec souplesse ; maintenir les distances de sécurité (primordial !) ; utiliser l'inertie ; limiter la climatisation ; choisir les trajets adaptés (GPS).",
+       "Départs à froid : ne pas laisser tourner le moteur à l'arrêt. Amener progressivement la température moteur (et pont, BV) à 80 °C."],
+      ["CONDUITE CITOYENNE — BRUIT ET POLLUTION",
+       "Maintenir en bon état le dispositif d'échappement : ni fumées teintées ou opaques, ni gaz toxiques, corrosifs ou odorants, ni bruit excessif.",
+       "Limiter les nuisances pour les riverains et les autres usagers."]
+    ],
+    quiz: [
+      { q: "Vitesse de croisière régulée à privilégier :", opts: ["80 km/h plutôt que 90 km/h", "90 km/h plutôt que 80 km/h", "110 km/h pour arriver plus vite", "50 km/h sur route"], a: 0, e: "80 régulé plutôt que 90 : grosse économie de carburant pour peu de temps perdu." },
+      { q: "Température de fonctionnement normal du moteur :", opts: ["80 °C", "100 °C", "60 °C", "90 °C"], a: 0, e: "80 °C, atteinte progressivement (moteur, pont et boîte)." },
+      { q: "Au départ à froid :", opts: ["On ne laisse pas tourner le moteur à l'arrêt", "On laisse chauffer 10 minutes", "On accélère fort pour chauffer vite", "On démarre en 1re à fond"], a: 0, e: "Ne pas faire tourner le moteur à l'arrêt : rouler doucement dès le départ, la température monte progressivement." },
+      { q: "En écoconduite, maintenir les distances de sécurité est...", opts: ["Primordial", "Optionnel", "Utile uniquement sur autoroute", "Contrairant à l'écoconduite"], a: 0, e: "Primordial ! L'anticipation et les distances de sécurité sont le cœur de l'écoconduite ET de la sécurité." },
+      { q: "Le régime moteur doit rester proche...", opts: ["Du régime du couple maximal", "Du régime maximal", "Du ralenti", "De la zone rouge"], a: 0, e: "Le plus près du couple maximal : c'est là que le moteur travaille le mieux pour le moins de carburant." }
+    ]
+  },
+  {
+    id: 10, title: "Fiche 10 — Porte-à-faux, angles morts",
+    recit: [
+      ["PORTE-À-FAUX",
+       "<b>Définition</b> : distance entre l'axe de la roue avant ou arrière et l'extrémité avant ou arrière du véhicule. Le conducteur doit connaître les longueurs des porte-à-faux avant et arrière.",
+       "<b>Situations dangereuses</b> : virages et giratoires ; changements de direction ; manœuvres ; passages étroits ; croisements entre poids lourds.",
+       "<b>Dangers</b> : renversement des piétons ou des deux-roues ; accrochage des véhicules ou obstacles.",
+       "<b>Précautions</b> : observer vers l'arrière le balayage des porte-à-faux ; le regard se porte à l'opposé de la direction empruntée ; utiliser sans retenue les rétroviseurs."],
+      ["ANGLES MORTS",
+       "<b>Définition</b> : zones invisibles vers l'arrière et sur les côtés, importantes sur les véhicules lourds au gabarit imposant.",
+       "<b>Situations dangereuses</b> : dépassements ; rabattements ; changements de direction ; manœuvres.",
+       "<b>Dangers</b> : collision à l'arrière ou sur les côtés ; risques importants lors des dépassements de deux-roues, notamment aux arrêts en circulation.",
+       "<b>Précautions</b> : sans visibilité, sur une aire non ouverte à la circulation, descendre vérifier l'espace libre ; prudence sur les aires de manœuvres."]
+    ],
+    quiz: [
+      { q: "Le porte-à-faux est la distance entre...", opts: ["L'axe de la roue et l'extrémité du véhicule", "Les deux essieux", "Le pare-brise et le hayon", "Le sol et la cabine"], a: 0, e: "Entre l'axe de la roue (avant ou arrière) et l'extrémité du véhicule. Le conducteur doit connaître ses longueurs." },
+      { q: "En virage, le regard doit se porter...", opts: ["À l'opposé de la direction empruntée", "Vers la direction empruntée", "Droit devant", "Sur le GPS"], a: 0, e: "À l'opposé de la direction : pour observer le balayage arrière du porte-à-faux." },
+      { q: "Les angles morts sont dangereux lors :", opts: ["Dépassements, rabattements, changements de direction, manœuvres", "Uniquement sur autoroute", "Uniquement à l'arrêt", "Uniquement la nuit"], a: 0, e: "Dépassements, rabattements, changements de direction et manœuvres : les moments où un deux-roues peut disparaître." },
+      { q: "Sans visibilité, sur une aire non ouverte à la circulation :", opts: ["Descendre vérifier l'espace libre", "Klaxonner et avancer", "Reculer doucement au hasard", "Demander à un collègue de klaxonner"], a: 0, e: "On descend physiquement vérifier l'espace libre : mieux vaut 2 minutes que un accrochage." },
+      { q: "Principaux dangers du porte-à-faux :", opts: ["Renverser piétons/deux-roues et accrocher obstacles", "L'usure des pneus", "La surconsommation", "Les amendes"], a: 0, e: "Renversement des piétons ou deux-roues + accrochage des véhicules ou obstacles, surtout en virage et giratoire." }
+    ]
+  },
+  {
+    id: 11, title: "Fiche 11 — Tunnels et passages à niveau",
+    recit: [
+      ["TUNNELS — AVANT DE S'ENGAGER",
+       "S'assurer de son ouverture et s'informer des interdictions éventuelles (internet, société gestionnaire du tunnel, panneau à message variable).",
+       "S'assurer du nécessaire en carburant pour traverser (Mont-Blanc ± 12 km)."],
+      ["CONDUIRE EN SÉCURITÉ DANS UN TUNNEL",
+       "Ne pas fumer pendant la traversée, enlever ses éventuelles lunettes de soleil.",
+       "Suivre les informations données par les équipements sur place ; écouter les consignes de sécurité (autoradio 107.7, radios locales).",
+       "Allumer les feux avant d'entrer dans le tunnel.",
+       "Respecter les limitations : de hauteur, de largeur ; d'accès (GPL, produits inflammables, dangereux) ; de vitesse (parfois catégorielles).",
+       "Respecter les distances de sécurité, facilitées par le balisage lumineux bleu."],
+      ["ARRÊT DANS UN TUNNEL",
+       "Même à l'arrêt, respecter l'interdistance minimale imposée entre les véhicules.",
+       "Ne jamais tenter de faire demi-tour.",
+       "Lire les messages variables, écouter la radio, suivre les consignes."],
+      ["EN CAS D'URGENCE (PANNE, INCIDENT)",
+       "Couper le moteur. Allumer les feux de détresse.",
+       "Utiliser les emplacements d'arrêt prévus côté droit, à intervalles réguliers ; sinon arrêter le véhicule au plus près du trottoir.",
+       "Si possible, avertir le poste de contrôle."]
+    ],
+    quiz: [
+      { q: "Avant de s'engager dans un tunnel, on vérifie notamment...", opts: ["Son ouverture, les interdictions et le carburant suffisant", "Uniquement le carburant", "Uniquement la météo", "Rien du tout"], a: 0, e: "Ouverture + interdictions éventuelles + carburant suffisant (Mont-Blanc ± 12 km à traverser)." },
+      { q: "Dans un tunnel, la radio de sécurité à écouter :", opts: ["107.7", "100.7", "112.0", "101.1"], a: 0, e: "Autoradio 107.7 + radios locales. Piège : 112 c'est le numéro d'urgence, pas la fréquence radio !" },
+      { q: "Les distances de sécurité dans un tunnel sont facilitées par...", opts: ["Le balisage lumineux bleu", "Les bandes blanches", "Les caméras", "Le radar de distance"], a: 0, e: "Le balisage lumineux bleu permet de respecter facilement l'interdistance." },
+      { q: "À l'arrêt dans un tunnel :", opts: ["On respecte l'interdistance minimale et on ne fait jamais demi-tour", "On peut faire demi-tour si la voie est libre", "On serre à gauche pour laisser passer", "On coupe la radio"], a: 0, e: "Interdistance minimale respectée même à l'arrêt, et jamais de demi-tour dans un tunnel." },
+      { q: "En cas de panne dans un tunnel :", opts: ["Couper le moteur, allumer les détresses, utiliser un emplacement d'arrêt côté droit", "S'arrêter au milieu de la chaussée", "Continuer jusqu'à la sortie en roue de secours", "Faire demi-tour pour sortir", "Rester moteur tournant et attendre"], a: 0, e: "Couper le moteur, feux de détresse, emplacement d'arrêt prévu côté droit (ou au plus près du trottoir), avertir le poste de contrôle." }
+    ]
+  },
+  {
+    id: 12, title: "Fiche 12 — Systèmes de sécurité et d'aides à la conduite",
+    recit: [
+      ["DÉFINITION",
+       "L'« aide à la conduite » est un système de sécurité active d'informations ou d'assistance au conducteur pour : lui éviter de rencontrer une situation dangereuse, voire l'accident ; le libérer de tâches qui pourraient atténuer sa vigilance ; l'assister dans sa perception de l'environnement (détecteur de dépassement, détecteur de risque de gel).",
+       "Tout système facilitant la tâche du conducteur est une « aide à la conduite » : simple et répandu (direction assistée) ou plus rare et complexe (radar de maintien des distances)."],
+      ["EXEMPLES ET RÔLES",
+       "Le freinage électronique EBS, puissant et réactif, utilise l'ABS du/des véhicules et pilote de nombreux dispositifs pour améliorer le freinage.",
+       "Outre l'ABS (meilleur contrôle de la trajectoire en freinage brutal), il peut intégrer : l'aide au contrôle de trajectoire (ESP) ; l'aide au freinage d'urgence (AFU) ; un signal de surchauffe des freins ; un détecteur d'usure des disques ; le couplage des freins et du ralentisseur ; l'antipatinage de roues ; l'assistance au démarrage en côte (frein de stationnement électrique).",
+       "Autres dispositifs : le limiteur de vitesse ; le radar de distance (maintien d'interdistance ou arrêt du véhicule sans intervention du conducteur) ; le détecteur de fatigue (signale les déviations de trajectoire)."]
+    ],
+    quiz: [
+      { q: "L'aide à la conduite a pour but de...", opts: ["Éviter la situation dangereuse, libérer des tâches qui atténuent la vigilance, assister la perception", "Conduire à la place du conducteur", "Amuser le conducteur", "Remplacer les contrôles techniques"], a: 0, e: "Trois rôles : éviter le danger, libérer la vigilance, assister la perception de l'environnement." },
+      { q: "L'ABS, en cas de freinage brutal, permet...", opts: ["Un meilleur contrôle de la trajectoire", "De freiner plus court sur verglas", "D'économiser les plaquettes", "De couper le moteur"], a: 0, e: "L'ABS évite le blocage des roues : meilleur contrôle de la trajectoire. Il ne raccourcit pas forcément la distance sur verglas." },
+      { q: "L'AFU, c'est...", opts: ["L'aide au freinage d'urgence, qui utilise toute la puissance de l'ABS", "L'antipatinage des roues", "L'aide à la fin d'urgence", "L'assistant de freinage usé"], a: 0, e: "Aide au Freinage d'Urgence : elle mobilise toute la puissance de l'ABS." },
+      { q: "L'ESP est...", opts: ["L'aide au contrôle de trajectoire", "Un type de pneu", "L'éclairage de sécurité du poste", "Le régulateur de vitesse"], a: 0, e: "ESP = Electronic Stability Programme = aide au contrôle de trajectoire." },
+      { q: "Le radar de distance permet de maintenir l'interdistance ou d'arrêter le véhicule...", opts: ["Sans intervention du conducteur", "Uniquement en ville", "Seulement si le conducteur freine", "Uniquement de nuit"], a: 0, e: "Maintien d'interdistance ou arrêt automatique, sans intervention du conducteur." },
+      { q: "Le détecteur de fatigue signale notamment...", opts: ["Les déviations de trajectoire", "Le taux d'alcool", "La surchauffe moteur", "L'usure des disques"], a: 0, e: "Il détecte les déviations de trajectoire (signe de fatigue) et alerte le conducteur." }
+    ]
+  }
+];
+
+const KEY = 'poei-scores-v1';
+let scores = {};
+try { scores = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { scores = {}; }
+function saveScores() { localStorage.setItem(KEY, JSON.stringify(scores)); }
+
+let curFiche = null, curQ = 0, curScore = 0, answered = false;
+
+function goHome() {
+  document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('home').classList.remove('hidden');
+  
+// ===== EXAMEN BLANC =====
+let exQs=null, exI=0, exScore=0, exWrong=[], exT=null, exLeft=360;
+function showView(id){ document.querySelectorAll('main > section').forEach(s=>s.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function startExam(){ exQs=shuffle(EXAMBANK.slice()).slice(0,10); exI=0; exScore=0; exWrong=[]; showView('examView'); exLeft=360; clearInterval(exT); exT=setInterval(exTick,1000); exShowQ(); }
+function exTick(){ exLeft--; const m=String(Math.max(0,Math.floor(exLeft/60))).padStart(2,'0'), s=String(Math.max(0,exLeft%60)).padStart(2,'0'); document.getElementById('exTimer').textContent='⏱ '+m+':'+s+(exLeft<=60?' ⚠ dépêche !':''); if(exLeft<=0){ clearInterval(exT); finishExam(); } }
+function exShowQ(){ const q=exQs[exI]; document.getElementById('exNum').textContent='Question '+(exI+1)+'/10 — thème fiche '+q.f; document.getElementById('exQ').textContent=q.q; document.getElementById('exA').classList.add('hidden'); document.getElementById('exShow').classList.remove('hidden'); ['exOk','exKo','exNext'].forEach(i=>document.getElementById(i).classList.add('hidden')); }
+function showExamA(){ const q=exQs[exI]; document.getElementById('exA').innerHTML='<b>Réponse officielle :</b> '+q.a; document.getElementById('exA').classList.remove('hidden'); document.getElementById('exShow').classList.add('hidden'); ['exOk','exKo'].forEach(i=>document.getElementById(i).classList.remove('hidden')); }
+function gradeExam(ok){ const q=exQs[exI]; if(ok) exScore++; else exWrong.push(q); document.getElementById('exOk').classList.add('hidden'); document.getElementById('exKo').classList.add('hidden'); document.getElementById('exNext').classList.remove('hidden'); }
+function nextExam(){ exI++; if(exI<exQs.length) exShowQ(); else finishExam(); }
+function finishExam(){ clearInterval(exT); const prev=scores['exam']||{best:0,tries:0}; scores['exam']={best:Math.max(prev.best,exScore),tries:prev.tries+1,last:exScore}; saveScores(); const v=document.getElementById('examView'); v.innerHTML='<div class="qcm result"><div class="score">'+exScore+'/10</div><p>'+(exScore>=8?'Bravo, niveau examen atteint ! ':exScore>=5?'Ça progresse ! Refais-en un demain. ':'Reprends les fiches orales, puis retente un examen. ')+'(Meilleur score : '+scores['exam'].best+'/10)</p>'+(exWrong.length?'<div style="text-align:left;margin-top:1rem"><h3 style="color:var(--accent);font-size:.9rem;letter-spacing:.5px">À REVOIR</h3>'+exWrong.map(q=>'<div class="explain"><b>Fiche '+q.f+' :</b> '+q.q+'<br><b>Réponse officielle :</b> '+q.a+'</div>').join('')+'</div>':'<p style="color:var(--ok);font-weight:700">Aucune erreur. Parfait !</p>')+'<div class="mode-btns" style="justify-content:center"><button class="btn" onclick="location.reload()">Nouvel examen</button><button class="btn secondary" onclick="location.reload()">← Fiches</button></div></div>'; }
+function endExam(){ clearInterval(exT); goHome(); }
+// ===== FIN EXAMEN =====
+
+renderGrid();
+const _eb=document.getElementById("examBest"); const _ex=scores["exam"]; if(_eb&&_ex) _eb.textContent="Meilleur : "+_ex.best+"/10 · "+_ex.tries+" tentative(s)";
+}
+
+function renderGrid() {
+  const g = document.getElementById('ficheGrid');
+  g.innerHTML = '';
+  FICHES.forEach(f => {
+    const s = scores['q' + f.id];
+    const div = document.createElement('div');
+    div.className = 'card' + (s && s.best === f.quiz.length ? ' done' : '');
+    const sc = s ? ('Meilleur score : ' + s.best + '/' + f.quiz.length) : ('Quiz : ' + f.quiz.length + ' questions');
+    div.innerHTML = '<h3>' + f.title + '</h3><div class="meta"><span>' + sc + '</span><span>📖 Récitation</span></div>';
+    div.onclick = () => openFiche(f.id);
+    g.appendChild(div);
+  });
+}
+
+function openFiche(id) {
+  const f = FICHES.find(x => x.id === id);
+  if (!f) return;
+  curFiche = f; curQ = 0; curScore = 0;
+  document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('qcmView').classList.remove('hidden');
+  showQ();
+}
+
+function showQ() {
+  const q = curFiche.quiz[curQ];
+  answered = false;
+  document.getElementById('qNum').textContent = curFiche.title + ' — Question ' + (curQ + 1) + '/' + curFiche.quiz.length;
+  document.getElementById('qText').innerHTML = q.q;
+  const box = document.getElementById('qOpts');
+  box.innerHTML = '';
+  q.opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.innerHTML = o;
+    b.onclick = () => pick(i, b);
+    box.appendChild(b);
+  });
+  document.getElementById('qExplain').classList.add('hidden');
+  document.getElementById('nextBtn').disabled = true;
+  document.getElementById('nextBtn').textContent = (curQ + 1 < curFiche.quiz.length) ? 'Suivant →' : 'Voir mon score 🏁';
+}
+
+function pick(i, btn) {
+  if (answered) return;
+  answered = true;
+  const q = curFiche.quiz[curQ];
+  const opts = document.querySelectorAll('.opt');
+  opts.forEach((b, j) => {
+    b.disabled = true;
+    if (j === q.a) b.classList.add('correct');
+    if (j === i && i !== q.a) b.classList.add('wrong');
+  });
+  if (i === q.a) curScore++;
+  const ex = document.getElementById('qExplain');
+  ex.innerHTML = (i === q.a ? '✅ ' : '❌ ') + q.e;
+  ex.classList.remove('hidden');
+  document.getElementById('nextBtn').disabled = false;
+}
+
+function nextQ() {
+  if (!answered) return;
+  curQ++;
+  if (curQ < curFiche.quiz.length) { showQ(); }
+  else {
+    const k = 'q' + curFiche.id;
+    const prev = scores[k] ? scores[k].best : 0;
+    scores[k] = { best: Math.max(prev, curScore), last: curScore, total: curFiche.quiz.length };
+    saveScores();
+    document.getElementById('qcmView').classList.add('hidden');
+    const res = document.createElement('div');
+    res.className = 'qcm result';
+    const pct = Math.round(curScore / curFiche.quiz.length * 100);
+    res.innerHTML = '<div class="score">' + curScore + '/' + curFiche.quiz.length + '</div><p>' +
+      (pct >= 80 ? 'Excellent, fiche à peu près acquise ! Refais-la demain pour ancrer.' :
+       pct >= 50 ? 'Bien parti ! Relis la récitation puis refais le quiz.' :
+       'Fiche à retravailler : lis la récitation à voix haute 2 fois, puis reviens.') + '</p>' +
+      '<div class="mode-btns" style="justify-content:center"><button class="btn" onclick="restartQcm()">Refaire le quiz</button>' +
+      '<button class="btn secondary" onclick="showRecit(' + curFiche.id + ')">Lire la récitation 📖</button>' +
+      '<button class="btn secondary" onclick="goHome()">← Fiches</button></div>';
+    document.getElementById('qcmView').parentNode.insertBefore(res, document.getElementById('recitView'));
+    res.id = 'resultView';
+  }
+}
+
+function restartQcm() {
+  const r = document.getElementById('resultView');
+  if (r) r.remove();
+  openFiche(curFiche.id);
+}
+
+function showRecit(id) {
+  const r = document.getElementById('resultView');
+  if (r) r.remove();
+  const f = FICHES.find(x => x.id === id);
+  document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+  const v = document.getElementById('recitView');
+  v.classList.remove('hidden');
+  const c = document.getElementById('recitContent');
+  let html = '<h2 style="color:var(--accent);margin-bottom:.8rem">' + f.title + '</h2><p style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">À réciter à voix haute, en commençant par les titres.</p>';
+  f.recit.forEach(part => {
+    html += '<h3>' + part[0] + '</h3>';
+    for (let i = 1; i < part.length; i++) html += '<p style="margin-bottom:.5rem">' + part[i] + '</p>';
+  });
+  c.innerHTML = html;
+}
+
+renderGrid();
+</script>
+</body>
+</html>
