@@ -20,7 +20,8 @@
   <button onclick="showSocle()" data-v="socleView">🧱 Socle 1 · Vérifications</button>
   <button onclick="goHome()" data-v="home">🏠 Accueil · Fiches orales</button>
   <button onclick="showWrittenHome()" data-v="writtenHome">✍️ Fiches écrites</button>
-  <button onclick="startExam()" data-v="examView">📝 Examen blanc</button>
+  <button onclick="startExam()" data-v="examView">📄 Questions écrites · Examen</button>
+  <button onclick="startChallenge()" data-v="challengeView">🎯 Challenge ultime</button>
   <button onclick="showPhotos()" data-v="photosView">📷 Photos des fiches</button>
   <div class="menufoot">Révisions permis poids lourd<br>12 fiches orales · 20 écrites</div>
 </nav>
@@ -101,11 +102,9 @@
       <div class="num" id="exTimer">⏱ 06:00</div>
       <div class="num" id="exNum"></div>
       <div id="exQ" style="margin:.4rem 0 1rem;line-height:1.5;font-size:1.05rem"></div>
+      <div id="exOpts"></div>
       <div class="explain hidden" id="exA"></div>
       <div class="mode-btns">
-        <button class="btn secondary" id="exShow" onclick="showExamA()">Voir la réponse</button>
-        <button class="btn hidden" id="exOk" onclick="gradeExam(true)">✅ Juste</button>
-        <button class="btn secondary hidden" id="exKo" onclick="gradeExam(false)">❌ Faux</button>
         <button class="btn hidden" id="exNext" onclick="nextExam()">Suivant →</button>
       </div>
     </div>
@@ -117,6 +116,18 @@
   </section>
 
   <!-- À RETENIR FICHE ÉCRITE -->
+  <section id="challengeView" class="hidden">
+    <span class="back" onclick="endChallenge()">← Quitter le challenge</span>
+    <div class="qcm">
+      <div class="num" id="chNum"></div>
+      <div id="chQ" style="margin:.4rem 0 1rem;line-height:1.5;font-size:1.05rem"></div>
+      <div id="chOpts"></div>
+      <div class="explain hidden" id="chExplain"></div>
+      <div class="mode-btns">
+        <button class="btn hidden" id="chNext" onclick="nextCh()">Suivant →</button>
+      </div>
+    </div>
+  </section>
   <section id="socleView" class="hidden">
     <span class="back" onclick="goHome()">← Retour à l'accueil</span>
     <div id="socleContent"></div>
@@ -467,12 +478,54 @@ let exQs=null, exI=0, exScore=0, exWrong=[], exT=null, exLeft=360;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function startExam(){ exQs=shuffle(EXAMBANK.slice()).slice(0,10); exI=0; exScore=0; exWrong=[]; showView('examView'); exLeft=360; clearInterval(exT); exT=setInterval(exTick,1000); exShowQ(); }
 function exTick(){ exLeft--; const m=String(Math.max(0,Math.floor(exLeft/60))).padStart(2,'0'), s=String(Math.max(0,exLeft%60)).padStart(2,'0'); document.getElementById('exTimer').textContent='⏱ '+m+':'+s+(exLeft<=60?' ⚠ dépêche !':''); if(exLeft<=0){ clearInterval(exT); finishExam(); } }
-function exShowQ(){ const q=exQs[exI]; document.getElementById('exNum').textContent='Question '+(exI+1)+'/10 — thème fiche '+q.f; document.getElementById('exQ').textContent=q.q; document.getElementById('exA').classList.add('hidden'); document.getElementById('exShow').classList.remove('hidden'); ['exOk','exKo','exNext'].forEach(i=>document.getElementById(i).classList.add('hidden')); }
-function showExamA(){ const q=exQs[exI]; document.getElementById('exA').innerHTML='<b>Réponse officielle :</b> '+q.a; document.getElementById('exA').classList.remove('hidden'); document.getElementById('exShow').classList.add('hidden'); ['exOk','exKo'].forEach(i=>document.getElementById(i).classList.remove('hidden')); }
-function gradeExam(ok){ if(document.getElementById('exNext').classList.contains('hidden')===false) return; const q=exQs[exI]; if(ok) exScore++; else exWrong.push(q); document.getElementById('exOk').classList.add('hidden'); document.getElementById('exKo').classList.add('hidden'); document.getElementById('exNext').classList.remove('hidden'); }
+function exShowQ(){ const q=exQs[exI]; document.getElementById('exNum').textContent='Question '+(exI+1)+'/10 — thème fiche '+q.f; document.getElementById('exQ').textContent=q.q; document.getElementById('exA').classList.add('hidden'); document.getElementById('exNext').classList.add('hidden'); const box=document.getElementById('exOpts'); box.innerHTML=''; const opts=wOptions(q); opts.forEach(o=>{ const b=document.createElement('button'); b.className='opt'; b.dataset.ok=o.ok?'1':'0'; b.innerHTML=o.text; b.onclick=()=>exPick(b); box.appendChild(b); }); }
+function exPick(btn){ if(document.getElementById('exNext').classList.contains('hidden')===false) return; const q=exQs[exI]; document.querySelectorAll('#exOpts .opt').forEach(b=>{ b.disabled=true; if(b.dataset.ok==='1') b.classList.add('correct'); }); if(btn.dataset.ok!=='1') btn.classList.add('wrong'); if(btn.dataset.ok==='1') exScore++; else exWrong.push(q); document.getElementById('exA').innerHTML='<b>Réponse officielle :</b> '+q.a; document.getElementById('exA').classList.remove('hidden'); document.getElementById('exNext').classList.remove('hidden'); document.getElementById('exNext').textContent = (exI+1<exQs.length) ? 'Suivant →' : 'Voir mon score 🏁'; }
 function nextExam(){ exI++; if(exI<exQs.length) exShowQ(); else finishExam(); }
 function finishExam(){ clearInterval(exT); const prev=scores['exam']||{best:0,tries:0}; scores['exam']={best:Math.max(prev.best,exScore),tries:prev.tries+1,last:exScore}; saveScores(); const v=document.getElementById('examView'); v.innerHTML='<div class="qcm result"><div class="score">'+exScore+'/10</div><p>'+(exScore>=8?'Bravo, niveau examen atteint ! ':exScore>=5?'Ça progresse ! Refais-en un demain. ':'Reprends les fiches orales, puis retente un examen. ')+'(Meilleur score : '+scores['exam'].best+'/10)</p>'+(exWrong.length?'<div style="text-align:left;margin-top:1rem"><h3 style="color:var(--accent);font-size:.9rem;letter-spacing:.5px">À REVOIR</h3>'+exWrong.map(q=>'<div class="explain"><b>Fiche '+q.f+' :</b> '+q.q+'<br><b>Réponse officielle :</b> '+q.a+'</div>').join('')+'</div>':'<p style="color:var(--ok);font-weight:700">Aucune erreur. Parfait !</p>')+'<div class="mode-btns" style="justify-content:center"><button class="btn" onclick="startExam()">Nouvel examen</button><button class="btn secondary" onclick="goHome()">← Fiches</button></div></div>'; }
 function endExam(){ clearInterval(exT); goHome(); }
+// ===== CHALLENGE ULTIME : 9 écrites + 9 orales + 7 socle = 25 questions, sans chrono =====
+let chQs=null, chI=0, chScore=0, chWrong=[];
+function startChallenge(){
+  const ecrites = shuffle(EXAMBANK.slice()).slice(0,9).map(q=>({ theme:'Question écrite — fiche '+q.f, q:q.q, opts:wOptions(q), explain:'Réponse officielle : '+q.a }));
+  const orales = [];
+  FICHES.forEach(f=>f.quiz.forEach((q,i)=>orales.push({ f:f.id, q, })));
+  const oralSel = shuffle(orales.slice()).slice(0,9).map(o=>({ theme:'Fiche orale '+o.f, q:o.q.q, opts:shuffle(o.q.opts.map((t,i)=>({text:t, ok:i===o.q.a}))), explain:o.q.e }));
+  const socles = shuffle(SOCLEQUIZ.slice()).slice(0,7).map(s=>({ theme:'Socle 1 — Vérifications', q:s.q, opts:shuffle([{text:s.a, ok:true}, ...s.opts.map(d=>({text:d, ok:false}))]), explain:'Réponse : '+s.a }));
+  chQs = shuffle([...ecrites, ...oralSel, ...socles]); chI=0; chScore=0; chWrong=[];
+  showView('challengeView'); chShowQ();
+}
+function chShowQ(){
+  const c = chQs[chI];
+  document.getElementById('chNum').textContent = 'Question '+(chI+1)+'/'+chQs.length+' — '+c.theme;
+  document.getElementById('chQ').textContent = c.q;
+  document.getElementById('chExplain').classList.add('hidden');
+  document.getElementById('chNext').classList.add('hidden');
+  const box = document.getElementById('chOpts'); box.innerHTML='';
+  c.opts.forEach(o=>{ const b=document.createElement('button'); b.className='opt'; b.dataset.ok=o.ok?'1':'0'; b.innerHTML=o.text; b.onclick=()=>chPick(b); box.appendChild(b); });
+}
+function chPick(btn){
+  if(!document.getElementById('chNext').classList.contains('hidden')) return;
+  const c = chQs[chI];
+  document.querySelectorAll('#chOpts .opt').forEach(b=>{ b.disabled=true; if(b.dataset.ok==='1') b.classList.add('correct'); });
+  if(btn.dataset.ok!=='1') btn.classList.add('wrong'); else chScore++;
+  if(btn.dataset.ok!=='1') chWrong.push(c);
+  const ex = document.getElementById('chExplain');
+  ex.innerHTML = (btn.dataset.ok==='1' ? '✅ ' : '❌ ') + c.explain;
+  ex.classList.remove('hidden');
+  const nb = document.getElementById('chNext');
+  nb.classList.remove('hidden');
+  nb.textContent = (chI+1<chQs.length) ? 'Suivant →' : 'Voir mon score 🏁';
+}
+function nextCh(){ chI++; if(chI<chQs.length) chShowQ(); else finishChallenge(); }
+function finishChallenge(){
+  const prev = scores.challenge || {best:0, tries:0};
+  scores.challenge = { best: Math.max(prev.best, chScore), tries: prev.tries+1, last: chScore, total: chQs.length };
+  saveScores();
+  const pct = Math.round(chScore/chQs.length*100);
+  const v = document.getElementById('challengeView');
+  v.innerHTML = '<div class="qcm result"><div class="score">'+chScore+'/'+chQs.length+'</div><p>'+(pct>=85?'Impressionnant, tu es prêt pour le jour J !':pct>=60?'Solide ! Retravaille le « à revoir » ci-dessous.':'Le challenge révèle les points faibles : reprends tes fiches et retente.')+'</p>'+(chWrong.length?'<div style="text-align:left;margin-top:1rem"><h3 style="color:var(--accent);font-size:.9rem;letter-spacing:.5px">À REVOIR</h3>'+chWrong.map(c=>'<div class="explain"><b>'+c.theme+' :</b> '+c.q+'<br>'+c.explain+'</div>').join('')+'</div>':'<p style="color:var(--ok);font-weight:700">Aucune erreur. Parfait !</p>')+'<p style="color:var(--muted);font-size:.84rem;margin-top:.6rem">Record : '+scores.challenge.best+'/'+chQs.length+' · '+scores.challenge.tries+' tentative(s)</p><div class="mode-btns" style="justify-content:center"><button class="btn" onclick="startChallenge()">Refaire le challenge</button><button class="btn secondary" onclick="goHome()">← Accueil</button></div></div>';
+}
+function endChallenge(){ goHome(); }
 // ===== FIN EXAMEN =====
 
 renderGrid();
@@ -486,6 +539,33 @@ function showView(id){ document.querySelectorAll('main > section').forEach(s=>s.
 function showWrittenHome(){ renderWrittenGrid(); showView('writtenHome'); }
 // ===== SOCLE 1 : VÉRIFICATIONS COURANTES =====
 let socleRecit = false;
+// 24 questions socle pour le Challenge ultime (validées par Donald, tirées du texte officiel du Socle 1)
+const SOCLEQUIZ = [
+  { q:"Avant de descendre de la cabine, quels feux faut-il mettre ?", a:"Position, gabarit, croisement et détresse", opts:["Position et croisement seulement","Gabarit et détresse seulement","Feux de route"] },
+  { q:"Que doit-on prendre avant de descendre ?", a:"Les gants", opts:["Le triangle de présignalisation","Le gilet jaune","La carte conducteur"] },
+  { q:"Combien de points d'appui faut-il prendre pour descendre ?", a:"3", opts:["1","2","4"] },
+  { q:"Que doit-on vérifier avant d'ouvrir la porte pour descendre ?", a:"L'environnement", opts:["Le chargement","La pression des pneus","L'état des feux"] },
+  { q:"Immobilisation : après avoir mis le contact, le voyant de frein de parc doit être...", a:"Allumé et le frein de parc enclenché", opts:["Éteint et le frein desserré","Allumé et le frein desserré","Éteint et le frein enclenché"] },
+  { q:"Quel document doit être présent dans le véhicule ?", a:"Le porte-document du véhicule", opts:["La lettre de voiture","Le constat amiable","Le certificat d'immatriculation"] },
+  { q:"La cabine ne doit pas avoir de témoin allumé et elle doit être...", a:"Verrouillée", opts:["Ouverte","Aérée","Nettoyée"] },
+  { q:"Face avant : que vérifie-t-on ?", a:"L'ensemble des feux, la carrosserie, la glace de l'antiviseur, le pare-brise", opts:["Seulement les feux","La carrosserie et le pare-brise seulement","Les roues et les vitres seulement"] },
+  { q:"Que cherche-t-on sous l'ensemble du véhicule ?", a:"Des taches (traces de fuite)", opts:["Des cailloux","Des reflets","Des ombres suspectes"] },
+  { q:"À l'arrière, comment contrôle-t-on le chargement ?", a:"En ouvrant une porte, sans monter", opts:["En montant dans la caisse","Par les rétroviseurs","En soulevant la bâche"] },
+  { q:"Qui doit aider pour le contrôle des feux stop ?", a:"Mr l'Expert", opts:["Le formateur","Un autre candidat","Personne, on le fait seul"] },
+  { q:"Que fait-on à la fin du socle ?", a:"On éteint tous les feux et on annonce « fin du socle 1 »", opts:["On laisse les feux allumés","On annonce la fin sans éteindre","On éteint uniquement les feux de croisement"] },
+  { q:"Dans quel ordre se fait le tour extérieur du véhicule ?", a:"Côté gauche → face avant → côté droit → arrière", opts:["Face avant → arrière → côtés","Côté droit → arrière → gauche → avant","Arrière → côtés → face avant"] },
+  { q:"Que vérifie-t-on aux vitres latérales, glaces des rétroviseurs et carrosserie ?", a:"Pas d'anomalies", opts:["La propreté","La couleur","L'âge des équipements"] },
+  { q:"Côté gauche : que vérifie-t-on en plus des vitres, glaces et carrosserie ?", a:"Les feux, les roues", opts:["Le chargement","Le pare-brise","Le hayon"] },
+  { q:"Côté droit : quelles roues vérifie-t-on en plus de la roue avant ?", a:"Les roues jumelées", opts:["Les roues directrices","La roue de secours","Aucune"] },
+  { q:"Que doit-on annoncer concernant son véhicule sur le côté droit ?", a:"« Mon véhicule a une longueur de..., une largeur de..., une hauteur de... et un PTAC de... »", opts:["Uniquement le PTAC","Le poids à vide et la charge utile","La longueur et la hauteur seulement"] },
+  { q:"À l'arrière, que contrôle-t-on en plus de la carrosserie et des feux ?", a:"Le chargement", opts:["Le pare-chocs","La plaque d'immatriculation","Le attelage"] },
+  { q:"« Le faire simplement » concerne quel geste ?", a:"La vérification de l'environnement et la prise d'appui pour descendre", opts:["L'ouverture des portes","Le contrôle des feux","L'annonce des dimensions"] },
+  { q:"Quel voyant doit être allumé après avoir mis le contact pour vérifier l'immobilisation ?", a:"Le voyant de frein de parc", opts:["Le voyant de batterie","Le voyant d'huile moteur","Le voyant de préchauffage"] },
+  { q:"Comment annonce-t-on la fin des vérifications ?", a:"« Fin du socle 1 »", opts:["« C'est terminé »","« Fin des vérifications »","« Socle 1 terminé »"] },
+  { q:"Que fait-on des feux avant d'annoncer la fin du socle ?", a:"On les éteint tous", opts:["On les laisse allumés","On éteint les feux de route seulement","On met les feux de détresse"] },
+  { q:"Quel type de feux contrôle-t-on avec l'aide de l'Expert à l'arrière ?", a:"Les feux stop", opts:["Les feux de recul","Les feux de brouillard","Les feux de jour"] },
+  { q:"Avant de descendre, que doit-on faire en plus des feux ?", a:"Prendre les gants", opts:["Prendre le triangle","Fermer les vitres","Couper le contact"] },
+];
 const SOCLE1 = [
   { t:"1 · Intérieur de la cabine (mise en route)", lines:[
     "Immobilisation : mettre le contact, voyant de frein de parc allumé, frein de parc enclenché, véhicule immobilisé.",
